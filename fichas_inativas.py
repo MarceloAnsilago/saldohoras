@@ -204,10 +204,10 @@ def formulario_ficha(chave: str, original: dict | None = None) -> None:
 
 
 def gerar_html_fichas(fichas: list[dict]) -> str:
-    """Monta a impressao com uma pagina A4 por ficha."""
-    paginas = "".join(
+    """Monta a impressao em A4, com quantas fichas couberem em cada folha."""
+    blocos = "".join(
         f"""
-        <main class="pagina">
+        <section class="ficha">
             <header>
                 <h1>Ficha Inativa</h1>
                 <div class="local">
@@ -221,7 +221,7 @@ def gerar_html_fichas(fichas: list[dict]) -> str:
                 <tr><th>Endereço</th><td>{escape(ficha["endereco"])}</td></tr>
                 <tr><th>Cidade</th><td>{escape(ficha["cidade"])}</td></tr>
             </table>
-        </main>
+        </section>
         """
         for ficha in fichas
     )
@@ -248,7 +248,7 @@ def gerar_html_fichas(fichas: list[dict]) -> str:
                 font: 600 14px "Segoe UI", Arial, sans-serif;
                 padding: 8px 14px;
             }}
-            .pagina {{
+            .ficha {{
                 background: #ffffff;
                 border: 1px solid #d1d5db;
                 margin: 0 auto 16px;
@@ -260,32 +260,31 @@ def gerar_html_fichas(fichas: list[dict]) -> str:
                 border-bottom: 2px solid #111827;
                 display: flex;
                 justify-content: space-between;
-                padding-bottom: 16px;
+                padding-bottom: 8px;
             }}
-            h1 {{ font-size: 26px; margin: 0; }}
+            h1 {{ font-size: 22px; margin: 0; }}
             .local {{ display: flex; gap: 12px; }}
             .local div {{
                 border: 1px solid #111827;
                 min-width: 80px;
-                padding: 6px 12px;
+                padding: 3px 12px;
                 text-align: center;
             }}
-            .local span {{ display: block; font-size: 12px; }}
-            .local strong {{ font-size: 24px; }}
-            table {{ border-collapse: collapse; font-size: 17px; margin-top: 24px; width: 100%; }}
+            .local span {{ display: block; font-size: 11px; }}
+            .local strong {{ font-size: 20px; }}
+            table {{ border-collapse: collapse; font-size: 15px; margin-top: 10px; width: 100%; }}
             th, td {{
                 border: 1px solid #9ca3af;
                 overflow-wrap: anywhere;
-                padding: 12px;
+                padding: 6px 10px;
                 text-align: left;
             }}
             th {{ width: 130px; }}
             @media print {{
                 body {{ background: #ffffff; }}
                 .acoes {{ display: none; }}
-                .pagina {{ border: 0; margin: 0; max-width: none; padding: 20mm 15mm; }}
-                .pagina + .pagina {{ break-before: page; }}
-                /* A margem fica em .pagina: o navegador pode ignorar a de @page. */
+                .ficha {{ border: 0; margin: 0; max-width: none; padding: 7mm 15mm; break-inside: avoid; }}
+                /* A margem fica em .ficha: o navegador pode ignorar a de @page. */
                 @page {{ margin: 0; size: A4 portrait; }}
             }}
         </style>
@@ -294,7 +293,7 @@ def gerar_html_fichas(fichas: list[dict]) -> str:
         <div class="acoes">
             <button type="button" onclick="window.print()">Imprimir</button>
         </div>
-        {paginas}
+        {blocos}
     </body>
     </html>
     """

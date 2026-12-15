@@ -923,8 +923,8 @@ st.set_page_config(
 
 st.title("Tabela Banco de Horas")
 
-aba_banco_horas, aba_mapa_plantao = st.tabs(
-    ["Tabela Banco de Horas", "Mapa de Plantao"]
+aba_banco_horas, aba_mapa_plantao, aba_fichas_inativas = st.tabs(
+    ["Tabela Banco de Horas", "Mapa de Plantao", "Fichas inativas"]
 )
 
 with aba_banco_horas:
@@ -1104,3 +1104,7 @@ with aba_escala:
 
 with aba_recesso:
     components.html(gerar_html_checklist_recesso(), height=820, scrolling=True)
+
+with aba_fichas_inativas:
+    st.subheader("Fichas inativas")
+    st.info("Em desenvolvimento.")

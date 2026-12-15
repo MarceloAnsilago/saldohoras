@@ -50,27 +50,35 @@ def acesso_liberado() -> bool:
     return False
 
 
-def buscar_fichas(termo: str, pasta: str):
+def buscar_fichas(filtros_tela: dict):
+    """Combina os filtros preenchidos; os vazios sao ignorados."""
     filtros = []
     parametros = {"limite": LIMITE_RESULTADOS}
 
-    if termo.strip():
-        parametros |= {
-            "termo": termo.strip().translate(str.maketrans(COM_ACENTO, SEM_ACENTO)).upper(),
-            "com": COM_ACENTO,
-            "sem": SEM_ACENTO,
-        }
-        condicao = "strpos(upper(translate(nome, :com, :sem)), :termo) > 0"
-        # So trata como CPF quando o termo nao tem letras.
-        digitos = re.sub(r"\D", "", termo)
-        if digitos and not re.search(r"[^\d.\-\s]", termo):
-            condicao += " OR strpos(regexp_replace(cpf, '[^0-9]', '', 'g'), :digitos) > 0"
-            parametros["digitos"] = digitos
-        filtros.append(f"({condicao})")
+    for campo in ("nome", "endereco", "cidade"):
+        termo = filtros_tela[campo].strip()
+        if termo:
+            filtros.append(f"strpos(upper(translate({campo}, :com, :sem)), :{campo}) > 0")
+            parametros[campo] = termo.translate(str.maketrans(COM_ACENTO, SEM_ACENTO)).upper()
+            parametros |= {"com": COM_ACENTO, "sem": SEM_ACENTO}
 
-    if pasta.strip():
-        filtros.append("pasta = :pasta")
-        parametros["pasta"] = pasta.strip().upper()
+    cpf = filtros_tela["cpf"].strip()
+    if cpf:
+        digitos = re.sub(r"\D", "", cpf)
+        coluna = "regexp_replace(cpf, '[^0-9]', '', 'g')" if digitos else "cpf"
+        filtros.append(f"strpos({coluna}, :cpf) > 0")
+        parametros["cpf"] = digitos or cpf
+
+    pasta = filtros_tela["pasta"].strip().upper()
+    if pasta:
+        # So a letra traz todas as pastas dela; com numero, a pasta exata.
+        so_letra = len(pasta) == 1 and pasta.isalpha()
+        filtros.append("left(pasta, 1) = :pasta" if so_letra else "pasta = :pasta")
+        parametros["pasta"] = pasta
+
+    if filtros_tela["numero"] is not None:
+        filtros.append("numero = :numero")
+        parametros["numero"] = int(filtros_tela["numero"])
 
     onde = f"WHERE {' AND '.join(filtros)}" if filtros else ""
     return conectar().query(
@@ -193,12 +201,28 @@ def formulario_ficha(chave: str, original: dict | None = None) -> None:
         st.rerun()
 
 
-def mostrar_consulta() -> None:
-    col_termo, col_pasta = st.columns([3, 1])
-    termo = col_termo.text_input("Buscar por nome ou CPF", key="busca_fichas")
-    pasta = col_pasta.text_input("Pasta", placeholder="A1", key="busca_pasta_fichas")
+def limpar_filtros() -> None:
+    for campo in COLUNAS:
+        st.session_state[f"filtro_{campo}"] = None if campo == "numero" else ""
 
-    df = buscar_fichas(termo, pasta)
+
+def mostrar_consulta() -> None:
+    st.markdown("**Filtros**")
+    col_nome, col_cpf, col_endereco = st.columns(3)
+    col_cidade, col_pasta, col_numero = st.columns(3)
+    filtros = {
+        "nome": col_nome.text_input("Nome", key="filtro_nome"),
+        "cpf": col_cpf.text_input("CPF", key="filtro_cpf"),
+        "endereco": col_endereco.text_input("Endereço", key="filtro_endereco"),
+        "cidade": col_cidade.text_input("Cidade", key="filtro_cidade"),
+        "pasta": col_pasta.text_input("Pasta", placeholder="A ou A1", key="filtro_pasta"),
+        "numero": col_numero.number_input(
+            "Nº", min_value=0, max_value=999999, value=None, step=1, key="filtro_numero"
+        ),
+    }
+    st.button("Limpar filtros", on_click=limpar_filtros, key="limpar_filtros_fichas")
+
+    df = buscar_fichas(filtros)
     if df.empty:
         st.info("Nenhuma ficha encontrada.")
         return

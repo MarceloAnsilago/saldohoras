@@ -5,6 +5,8 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
+from fichas_inativas import mostrar_fichas_inativas
+
 
 MESES = [
     "Janeiro",
@@ -1106,5 +1108,4 @@ with aba_recesso:
     components.html(gerar_html_checklist_recesso(), height=820, scrolling=True)
 
 with aba_fichas_inativas:
-    st.subheader("Fichas inativas")
-    st.info("Em desenvolvimento.")
+    mostrar_fichas_inativas()

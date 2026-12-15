@@ -1,5 +1,7 @@
+import hashlib
 import hmac
 import re
+from html import escape
 
 import streamlit as st
 from sqlalchemy import text
@@ -201,6 +203,102 @@ def formulario_ficha(chave: str, original: dict | None = None) -> None:
         st.rerun()
 
 
+def gerar_html_fichas(fichas: list[dict]) -> str:
+    """Monta a impressao com uma pagina A4 por ficha."""
+    paginas = "".join(
+        f"""
+        <main class="pagina">
+            <header>
+                <h1>Ficha Inativa</h1>
+                <div class="local">
+                    <div><span>Pasta</span><strong>{escape(str(ficha["pasta"]))}</strong></div>
+                    <div><span>Nº</span><strong>{escape(str(ficha["numero"]))}</strong></div>
+                </div>
+            </header>
+            <table>
+                <tr><th>Nome</th><td>{escape(ficha["nome"])}</td></tr>
+                <tr><th>CPF</th><td>{escape(ficha["cpf"])}</td></tr>
+                <tr><th>Endereço</th><td>{escape(ficha["endereco"])}</td></tr>
+                <tr><th>Cidade</th><td>{escape(ficha["cidade"])}</td></tr>
+            </table>
+        </main>
+        """
+        for ficha in fichas
+    )
+    return f"""
+    <!doctype html>
+    <html lang="pt-BR">
+    <head>
+        <meta charset="utf-8">
+        <title>Ficha Inativa</title>
+        <style>
+            * {{ box-sizing: border-box; }}
+            body {{
+                margin: 0;
+                background: #f1f3f5;
+                color: #111827;
+                font-family: "Segoe UI", Arial, sans-serif;
+            }}
+            .acoes {{ padding: 12px 2px; }}
+            .acoes button {{
+                border: 1px solid #cbd5e1;
+                border-radius: 6px;
+                background: #ffffff;
+                cursor: pointer;
+                font: 600 14px "Segoe UI", Arial, sans-serif;
+                padding: 8px 14px;
+            }}
+            .pagina {{
+                background: #ffffff;
+                border: 1px solid #d1d5db;
+                margin: 0 auto 16px;
+                max-width: 800px;
+                padding: 32px;
+            }}
+            header {{
+                align-items: center;
+                border-bottom: 2px solid #111827;
+                display: flex;
+                justify-content: space-between;
+                padding-bottom: 16px;
+            }}
+            h1 {{ font-size: 26px; margin: 0; }}
+            .local {{ display: flex; gap: 12px; }}
+            .local div {{
+                border: 1px solid #111827;
+                min-width: 80px;
+                padding: 6px 12px;
+                text-align: center;
+            }}
+            .local span {{ display: block; font-size: 12px; }}
+            .local strong {{ font-size: 24px; }}
+            table {{ border-collapse: collapse; font-size: 17px; margin-top: 24px; width: 100%; }}
+            th, td {{
+                border: 1px solid #9ca3af;
+                overflow-wrap: anywhere;
+                padding: 12px;
+                text-align: left;
+            }}
+            th {{ width: 130px; }}
+            @media print {{
+                body {{ background: #ffffff; }}
+                .acoes {{ display: none; }}
+                .pagina {{ border: 0; margin: 0; max-width: none; padding: 0; }}
+                .pagina + .pagina {{ break-before: page; }}
+                @page {{ margin: 15mm; size: A4 portrait; }}
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="acoes">
+            <button type="button" onclick="window.print()">Imprimir</button>
+        </div>
+        {paginas}
+    </body>
+    </html>
+    """
+
+
 def limpar_filtros() -> None:
     for campo in COLUNAS:
         st.session_state[f"filtro_{campo}"] = None if campo == "numero" else ""
@@ -232,23 +330,30 @@ def mostrar_consulta() -> None:
     if total > len(df):
         legenda += f" Mostrando as primeiras {len(df)}; refine a busca."
     st.caption(legenda)
-    st.dataframe(
-        df[list(COLUNAS)].rename(columns=COLUNAS), width="stretch", hide_index=True
+    st.caption("Marque a caixa à esquerda da linha para imprimir ou editar a ficha.")
+    # A selecao e por posicao: a chave muda com o resultado para nunca
+    # apontar para outra ficha depois de filtrar ou editar.
+    ids = "_".join(str(id_) for id_ in df["id"])
+    tabela = st.dataframe(
+        df[list(COLUNAS)].rename(columns=COLUNAS),
+        width="stretch",
+        hide_index=True,
+        on_select="rerun",
+        selection_mode="multi-row",
+        key=f"tabela_fichas_{hashlib.md5(ids.encode()).hexdigest()}",
     )
 
-    fichas = {int(ficha["id"]): ficha for ficha in df.to_dict("records")}
-    id_ficha = st.selectbox(
-        "Ficha para editar",
-        list(fichas),
-        index=None,
-        placeholder="Selecione",
-        format_func=lambda id_: (
-            f"{fichas[id_]['pasta']} - nº {fichas[id_]['numero']} - {fichas[id_]['nome']}"
-        ),
-        key="ficha_para_editar",
-    )
-    if id_ficha is not None:
-        formulario_ficha(f"editar_{id_ficha}", fichas[id_ficha])
+    selecionadas = df.iloc[tabela.selection.rows].to_dict("records")
+    if not selecionadas:
+        return
+
+    if len(selecionadas) == 1:
+        ficha = selecionadas[0]
+        with st.expander("Editar ficha selecionada"):
+            formulario_ficha(f"editar_{ficha['id']}", ficha)
+
+    st.markdown(f"**Impressão: {len(selecionadas)} ficha(s)**")
+    st.iframe(gerar_html_fichas(selecionadas), height=480)
 
 
 def mostrar_fichas_inativas() -> None:

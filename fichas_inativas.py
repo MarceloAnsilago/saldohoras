@@ -283,9 +283,10 @@ def gerar_html_fichas(fichas: list[dict]) -> str:
             @media print {{
                 body {{ background: #ffffff; }}
                 .acoes {{ display: none; }}
-                .pagina {{ border: 0; margin: 0; max-width: none; padding: 0; }}
+                .pagina {{ border: 0; margin: 0; max-width: none; padding: 20mm 15mm; }}
                 .pagina + .pagina {{ break-before: page; }}
-                @page {{ margin: 15mm; size: A4 portrait; }}
+                /* A margem fica em .pagina: o navegador pode ignorar a de @page. */
+                @page {{ margin: 0; size: A4 portrait; }}
             }}
         </style>
     </head>
